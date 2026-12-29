@@ -1,6 +1,5 @@
-
-import java.util.Properties
 import java.io.FileInputStream
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
@@ -8,13 +7,21 @@ plugins {
     alias(libs.plugins.kotlinx.serialization)
 }
 
-// Read the local.properties file to get the API key.
+// Read optional API keys from local.properties.
+// Keys can also be entered or updated directly in the app's Settings screen.
 val localProperties = Properties()
 val localPropertiesFile = rootProject.file("local.properties")
 if (localPropertiesFile.exists()) {
     FileInputStream(localPropertiesFile).use { fis ->
         localProperties.load(fis)
     }
+}
+
+fun readLocalKey(name: String): String {
+    val raw = localProperties.getProperty(name)?.trim().orEmpty()
+    return raw.removeSurrounding("\"")
+        .replace("\\", "\\\\")
+        .replace("\"", "\\\"")
 }
 
 android {
@@ -30,9 +37,11 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-        // Make the API key available in the BuildConfig file, trimmed of spaces
-        val apiKey = localProperties.getProperty("apiKey")?.trim() ?: ""
-        buildConfigField("String", "apiKey", "\"$apiKey\"")
+        // Keep legacy `apiKey` property name working as a fallback for Groq.
+        val groqApiKey = readLocalKey("groqApiKey").ifEmpty { readLocalKey("apiKey") }
+        val geminiApiKey = readLocalKey("geminiApiKey")
+        buildConfigField("String", "GROQ_API_KEY", "\"$groqApiKey\"")
+        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
     }
 
     buildTypes {
